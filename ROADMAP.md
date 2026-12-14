@@ -1,6 +1,6 @@
 # ROADMAP — WooCommerce AI SEO & GEO Optimization (WASGO)
 
-> Feuille de route produit de l'extension publique `SOYOO974/woo-ai-seo-geo` (version actuelle : `v4.8`).
+> Feuille de route produit de l'extension publique `SOYOO974/woo-ai-seo-geo` (version actuelle : `v4.9`).
 
 ---
 
@@ -10,8 +10,8 @@
 - [x] **v4.5 (Lot 2)** — Abstraction multi-providers image (`WASGO_Image_Provider_Interface` : Magnific Nano Banana Pro, Higgsfield AI, Google Gemini Vision) avec auto-fallback Gemini et écran réglages modernisé.
 - [x] **v4.6 (Lot 2.1)** — Chaînage automatique post-image → contenu, filtrage des champs vides, drapeaux anti-écrasement ERP (`prevent_ebp_*`), hooks REST/ERP et seuil de confiance adaptatif `0.75` pour `short`.
 - [x] **v4.8 (Lot 2.2)** — Liens rapides `plugins.php`, option `wasgo_openai_model` (`gpt-4o-2024-08-06` maintenu par défaut) et constante `WASGO_PLUGIN_FILE`.
+- [x] **v4.9 (Alignement endpoint Google Gemini Image)** — Migration du modèle par défaut vers `gemini-nano-banana-3` (-50 % coût/image 1K), migration douce des anciens modèles preview (`wasgo_db_version < 4.9`), verrou `imageConfig.background = opaque` (avec fallback HTTP 400) et aplatissement GD RGBA sur fond blanc pur RGB `(255, 255, 255)` avant WebP.
 - [ ] **Lot 3 — Moteur de texte & fact-checking multi-modèles** — Abstraire `WASGO_Content_Generator` et `WASGO_Content_Validator` pour supporter OpenAI (GPT-4o / GPT-4o-mini), Google Gemini (Flash / Pro) et Anthropic Claude, avec gestion renforcée des timeouts sur gros catalogues.
-- [ ] **Alignement endpoint Google Gemini Image** — Vérifier et aligner la valeur par défaut de `wasgo_gemini_model` sur un endpoint public officiel stable de l'API Gemini v1beta.
 
 ---
 

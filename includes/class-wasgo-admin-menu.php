@@ -257,8 +257,8 @@ class WASGO_Admin_Menu {
                                 <tr>
                                     <th scope="row"><label for="wasgo_gemini_model">Gemini Model</label></th>
                                     <td>
-                                        <input type="text" name="wasgo_gemini_model" id="wasgo_gemini_model" class="regular-text" value="<?php echo esc_attr( WASGO_Settings::get_gemini_model() ); ?>" placeholder="gemini-3.1-flash-image-preview">
-                                        <p class="description">Default: <code>gemini-3.1-flash-image-preview</code></p>
+                                        <input type="text" name="wasgo_gemini_model" id="wasgo_gemini_model" class="regular-text" value="<?php echo esc_attr( WASGO_Settings::get_gemini_model() ); ?>" placeholder="gemini-nano-banana-3">
+                                        <p class="description">Default: <code>gemini-nano-banana-3</code></p>
                                     </td>
                                 </tr>
                             </table>

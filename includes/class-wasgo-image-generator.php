@@ -105,6 +105,7 @@ class WASGO_Image_Generator {
         }
 
         $decoded_image = base64_decode( $generated_base64 );
+        $decoded_image = self::flatten_png_alpha_to_white( $decoded_image );
         
         require_once( ABSPATH . 'wp-admin/includes/file.php' );
         $tmp_file = wp_tempnam( 'ai_gen_' );
@@ -265,6 +266,7 @@ class WASGO_Image_Generator {
         }
 
         $decoded_image = base64_decode( $data['base64'] );
+        $decoded_image = self::flatten_png_alpha_to_white( $decoded_image );
         $generated_mime = $data['mime'];
 
         require_once( ABSPATH . 'wp-admin/includes/file.php' );
@@ -430,6 +432,118 @@ class WASGO_Image_Generator {
         }
 
         return $result;
+    }
+
+    /**
+     * Flatten PNG binary data containing an alpha/transparency channel onto a pure white RGB (255, 255, 255) canvas
+     * when GD is available, preventing accidental black backgrounds during WebP/JPEG conversion.
+     *
+     * @param string $binary_data Decoded image binary data.
+     * @return string             Opaque PNG binary data (or untouched input if not an alpha PNG / GD unavailable).
+     */
+    public static function flatten_png_alpha_to_white( $binary_data ) {
+        if ( ! is_string( $binary_data ) || strlen( $binary_data ) < 29 ) {
+            return $binary_data;
+        }
+
+        // Verify PNG 8-byte magic signature and IHDR header
+        if ( substr( $binary_data, 0, 8 ) !== "\x89PNG\r\n\x1a\n" || substr( $binary_data, 12, 4 ) !== 'IHDR' ) {
+            return $binary_data;
+        }
+
+        // PNG IHDR byte 25 = color type:
+        // 4 = Grayscale + Alpha, 6 = Truecolor + Alpha (RGBA).
+        // Color types 0, 2, 3 may carry transparency via a tRNS chunk preceding IDAT.
+        $color_type = ord( $binary_data[25] );
+        $has_alpha  = ( $color_type === 4 || $color_type === 6 );
+
+        if ( ! $has_alpha ) {
+            $len    = strlen( $binary_data );
+            $offset = 8;
+            while ( $offset + 8 <= $len ) {
+                $unpacked   = unpack( 'Nlen', substr( $binary_data, $offset, 4 ) );
+                $chunk_len  = isset( $unpacked['len'] ) ? (int) $unpacked['len'] : -1;
+                $chunk_type = substr( $binary_data, $offset + 4, 4 );
+
+                if ( $chunk_len < 0 || $offset + 12 + $chunk_len > $len ) {
+                    break;
+                }
+                if ( $chunk_type === 'tRNS' ) {
+                    $has_alpha = true;
+                    break;
+                }
+                if ( $chunk_type === 'IDAT' || $chunk_type === 'IEND' ) {
+                    break;
+                }
+                $offset += 12 + $chunk_len;
+            }
+        }
+
+        if ( ! $has_alpha ) {
+            return $binary_data;
+        }
+
+        if (
+            ! function_exists( 'imagecreatefromstring' ) ||
+            ! function_exists( 'imagecreatetruecolor' ) ||
+            ! function_exists( 'imagecolorallocate' ) ||
+            ! function_exists( 'imagefilledrectangle' ) ||
+            ! function_exists( 'imagealphablending' ) ||
+            ! function_exists( 'imagesavealpha' ) ||
+            ! function_exists( 'imagecopy' ) ||
+            ! function_exists( 'imagepng' )
+        ) {
+            return $binary_data;
+        }
+
+        $src = @imagecreatefromstring( $binary_data );
+        if ( ! $src ) {
+            return $binary_data;
+        }
+
+        $width  = imagesx( $src );
+        $height = imagesy( $src );
+        if ( $width <= 0 || $height <= 0 ) {
+            if ( is_resource( $src ) ) {
+                imagedestroy( $src );
+            }
+            unset( $src );
+            return $binary_data;
+        }
+
+        $canvas = imagecreatetruecolor( $width, $height );
+        if ( ! $canvas ) {
+            if ( is_resource( $src ) ) {
+                imagedestroy( $src );
+            }
+            unset( $src );
+            return $binary_data;
+        }
+
+        imagealphablending( $canvas, true );
+        imagesavealpha( $canvas, false );
+
+        $white = imagecolorallocate( $canvas, 255, 255, 255 );
+        imagefilledrectangle( $canvas, 0, 0, $width - 1, $height - 1, $white );
+        imagecopy( $canvas, $src, 0, 0, 0, 0, $width, $height );
+
+        ob_start();
+        $ok        = imagepng( $canvas, null, 6 );
+        $flattened = ob_get_clean();
+
+        if ( is_resource( $src ) ) {
+            imagedestroy( $src );
+        }
+        if ( is_resource( $canvas ) ) {
+            imagedestroy( $canvas );
+        }
+        unset( $src, $canvas );
+
+        if ( $ok && is_string( $flattened ) && strlen( $flattened ) > 29 ) {
+            return $flattened;
+        }
+
+        return $binary_data;
     }
 
     /**

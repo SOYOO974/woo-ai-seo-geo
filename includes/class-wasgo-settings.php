@@ -10,7 +10,32 @@ if ( ! defined( 'ABSPATH' ) ) {
 class WASGO_Settings {
 
     public function __construct() {
+        $this->maybe_migrate_options();
         add_action( 'admin_init', [ $this, 'register_settings' ] );
+    }
+
+    /**
+     * Lightweight option migration routine indexed on wasgo_db_version.
+     * Automatically upgrades legacy default Gemini preview models to gemini-nano-banana-3
+     * without touching intentionally customized model slugs.
+     */
+    public function maybe_migrate_options() {
+        $db_version = (string) get_option( 'wasgo_db_version', '0' );
+
+        if ( version_compare( $db_version, '4.9', '<' ) ) {
+            $stored_model  = get_option( 'wasgo_gemini_model', false );
+            $legacy_models = [
+                'gemini-3.1-flash-image-preview',
+                'gemini-2.5-flash-image',
+                'gemini-2.5-flash-image-preview',
+            ];
+
+            if ( is_string( $stored_model ) && in_array( trim( $stored_model ), $legacy_models, true ) ) {
+                update_option( 'wasgo_gemini_model', 'gemini-nano-banana-3' );
+            }
+
+            update_option( 'wasgo_db_version', '4.9', true );
+        }
     }
 
     public function register_settings() {
@@ -79,7 +104,9 @@ class WASGO_Settings {
     }
 
     public static function get_gemini_model() {
-        return get_option( 'wasgo_gemini_model', 'gemini-3.1-flash-image-preview' );
+        $model = get_option( 'wasgo_gemini_model', 'gemini-nano-banana-3' );
+        $model = is_string( $model ) ? trim( $model ) : '';
+        return $model !== '' ? $model : 'gemini-nano-banana-3';
     }
 
     public static function get_image_provider() {

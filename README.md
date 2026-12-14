@@ -1,6 +1,6 @@
 # WooCommerce AI SEO & GEO Optimization
 
-[![Version](https://img.shields.io/badge/version-4.8-blue.svg)](https://github.com/SOYOO974/woo-ai-seo-geo)
+[![Version](https://img.shields.io/badge/version-4.9-blue.svg)](https://github.com/SOYOO974/woo-ai-seo-geo)
 [![WooCommerce](https://img.shields.io/badge/WooCommerce-Compatible-purple.svg)](https://woocommerce.com/)
 [![PHP](https://img.shields.io/badge/PHP-%3E%3D8.0-777bb4.svg)](https://www.php.net/)
 
@@ -13,7 +13,7 @@ Extension in-house mutualisée développée par **[SOYOO](https://www.soyoo.re/)
 - **Amélioration Visuelle Multi-Providers (Magnific, Higgsfield, Gemini)** :
   - **Magnific AI** : Génération studio packshot via **Nano Banana Pro** (`imagen-nano-banana-2`) sans blocage de copyright ni dézoom, avec upload binaire presigné S3 et polling `creations_wait`.
   - **Higgsfield AI** : Intégration de modèles studio packshots haute fidélité (`higgsfield-ai/soul`) avec authentification `KEY_ID:KEY_SECRET` ou Bearer.
-  - **Google Gemini Vision** : Traitement direct via l'API officielle v1beta (`gemini-3.1-flash-image-preview` configurable).
+  - **Google Gemini Vision** : Traitement direct via l'API officielle v1beta (`gemini-nano-banana-3` par défaut, verrou opaque anti-transparence RGBA + aplatissement GD sur fond blanc pur).
   - **Repli Automatique (Auto-Fallback Gemini)** : Bascule transparente et journalisée vers Google Gemini en cas de timeout, quota dépassé ou indisponibilité du fournisseur principal.
   - Conversion et compression automatique en WebP (`wp_get_image_editor`).
   - Système de sauvegarde avec restauration en 1 clic de l'original.
@@ -61,7 +61,7 @@ Extension in-house mutualisée développée par **[SOYOO](https://www.soyoo.re/)
 
 Pour toute contribution ou intervention technique, consulter obligatoirement :
 - [`AGENTS.md`](file:///c:/Antigravity/woo-plugins/woo-ai-seo-geo/AGENTS.md) : Règles de gouvernance, linting syntaxique obligatoire et protocole de déploiement GitHub.
-- [`PROJECT_CONTEXT.md`](file:///c:/Antigravity/woo-plugins/woo-ai-seo-geo/PROJECT_CONTEXT.md) : Spécification architecturale détaillée, options WordPress, schéma de données et cartographie des métadonnées.
+- [`docs/architecture/01-architecture-modules-and-schema.md`](docs/architecture/01-architecture-modules-and-schema.md) : Spécification architecturale détaillée, options WordPress, schéma de données et cartographie des métadonnées.
 
 ---
 

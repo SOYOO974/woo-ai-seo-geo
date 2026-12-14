@@ -1,4 +1,4 @@
-# Architecture, Modules Métier & Schéma — WASGO (v4.8)
+# Architecture, Modules Métier & Schéma — WASGO (v4.9)
 
 > Référence technique rattachée à [`AGENTS.md`](../../AGENTS.md). Consolide l'architecture complète des modules Images, Contenu SEO, Fact-Checking, Synchronisation SEO et le répertoire des options/métadonnées WordPress.
 
@@ -19,9 +19,9 @@ woo-ai-seo-geo/
 │   ├── css/admin.css                       # UI admin (onglets, badges, cartes, barres de progression)
 │   └── js/admin.js                         # AJAX, polling Action Scheduler, preview, review queue
 ├── includes/
-│   ├── class-wasgo-settings.php            # Déclaration et sanitization des options wp_options
+│   ├── class-wasgo-settings.php            # Déclaration, sanitization et migration douce des options wp_options (wasgo_db_version)
 │   ├── class-wasgo-logs.php                # Logs WC_Logger + purge batch des anciens CPT wasgo_log
-│   ├── class-wasgo-image-generator.php     # Délégation multi-providers, auto-fallback Gemini, WebP & swap
+│   ├── class-wasgo-image-generator.php     # Délégation multi-providers, auto-fallback Gemini, aplatissement GD RGBA -> RGB blanc, WebP & swap
 │   ├── class-wasgo-batch-processor.php     # Batch Action Scheduler images principales & galeries
 │   ├── class-wasgo-ajax.php                # Endpoints AJAX images (start, stop, progress, regen, purge)
 │   ├── class-wasgo-content-utility.php     # Extraction métadonnées produits (attributs, specs, catégories)
@@ -48,12 +48,12 @@ woo-ai-seo-geo/
 - **Providers supportés** :
   - **Magnific AI** : JSON-RPC 2.0 (`https://mcp.magnific.com`), upload binaire direct S3 présigné (`creations_request_upload` → PUT → `creations_finalize_upload`), génération packshot studio via `imagen-nano-banana-2` (Nano Banana Pro), polling `creations_wait`.
   - **Higgsfield AI** : soumission sur `https://api.higgsfield.ai/v2/{model}` (`higgsfield-ai/soul` par défaut, clé `KEY_ID:KEY_SECRET` ou Bearer) avec image encodée en data URI et polling `/requests/{id}/status`.
-  - **Google Gemini Vision** : appel API v1beta (modèle configurable via `wasgo_gemini_model`).
+  - **Google Gemini Vision** : appel API v1beta (modèle par défaut `gemini-nano-banana-3` configurable via `wasgo_gemini_model`, verrou anti-transparence `generationConfig.imageConfig.background = opaque` sur Nano Banana 3 avec retry automatique sans `generationConfig` en cas de HTTP 400 `INVALID_ARGUMENT`).
 - **Auto-Fallback Gemini** : si le provider principal échoue (timeout, quota, clé expirée) et que `wasgo_image_fallback_gemini` est actif, WASGO journalise un avertissement dans `WC_Logger` et bascule automatiquement sur Gemini.
 - **Cycle complet d'une image** :
   1. Lecture de l'image source (originale ou backup `original_wasgo_image_id` / `original_ebp_image_url`).
   2. Substitution `[PRODUCT_TITLE]` dans le prompt et appel au provider actif (avec fallback).
-  3. Redimensionnement (`wasgo_max_height`), compression (`wasgo_image_quality`) et conversion WebP via `wp_get_image_editor()` si `wasgo_auto_compress` est actif.
+  3. Aplatissement préventif GD des PNG dotés d'un canal alpha (RGBA / `tRNS`) sur fond blanc pur RGB `(255, 255, 255)`, puis redimensionnement (`wasgo_max_height`), compression (`wasgo_image_quality`) et conversion WebP via `wp_get_image_editor()` si `wasgo_auto_compress` est actif.
   4. Insertion du nouvel attachement et remplacement de la vignette (`set_post_thumbnail`).
   5. Pose de `prevent_ebp_image_sync = 1` pour empêcher tout écrasement ERP.
   6. Chaînage automatique post-image (v4.6+) : si `wasgo_content_auto_process` est actif, planification de `wasgo_process_single_content` en arrière-plan.
@@ -88,9 +88,10 @@ woo-ai-seo-geo/
 ### Options Globales (`wp_options`)
 | Option | Rôle |
 | :--- | :--- |
+| `wasgo_db_version` | Version du schéma d'options pour les migrations douces au chargement (`4.9` : migration auto des anciens modèles Gemini preview vers `gemini-nano-banana-3`) |
 | `wasgo_image_provider` | Provider IA image actif (`gemini`, `magnific`, `higgsfield`) |
 | `wasgo_image_fallback_gemini` | Repli automatique vers Gemini en cas d'échec du provider principal |
-| `wasgo_gemini_api_key` / `wasgo_gemini_model` | Clé API et modèle Google Gemini |
+| `wasgo_gemini_api_key` / `wasgo_gemini_model` | Clé API et modèle Google Gemini (`gemini-nano-banana-3` par défaut) |
 | `wasgo_magnific_api_key` / `wasgo_magnific_model` | Clé API / Bearer et modèle Magnific (`imagen-nano-banana-2`) |
 | `wasgo_higgsfield_api_key` / `wasgo_higgsfield_model` | Clé API (`KEY_ID:KEY_SECRET` ou Bearer) et modèle Higgsfield (`higgsfield-ai/soul`) |
 | `wasgo_openai_api_key` / `wasgo_openai_model` | Clé API OpenAI et modèle texte (`gpt-4o-2024-08-06` par défaut) |
@@ -115,5 +116,5 @@ woo-ai-seo-geo/
 1. **Token GitHub PAT en clair (Résolu)** : supprimé du code source ; authentification optionnelle via constante `WASGO_GITHUB_ACCESS_TOKEN` dans `wp-config.php`.
 2. **Engorgement `wp_posts` par CPT `wasgo_log` (Résolu v4.4)** : migration complète vers `WC_Logger` + lecteur `fseek` arrière (< 1 Mo RAM) + bouton de purge batch.
 3. **Architecture multi-providers & auto-fallback (Résolu v4.5)** : abstraction `WASGO_Image_Provider_Interface` (Magnific Nano Banana Pro, Higgsfield, Gemini).
-4. **Endpoint modèle Gemini Image (À surveiller)** : vérifier l'alignement du nom de modèle par défaut (`gemini-3.1-flash-image-preview`) sur les endpoints publics officiels de l'API Google Gemini.
+4. **Migration Gemini Nano Banana 3 & verrou anti-transparence (Résolu v4.9)** : passage du modèle par défaut déprécié `gemini-3.1-flash-image-preview` (0.067 USD/img 1K) vers `gemini-nano-banana-3` (0.0336 USD/img 1K, -50 %), migration douce automatique via `wasgo_db_version < 4.9`, verrou `generationConfig.imageConfig.background = opaque` (avec retry sans `generationConfig` sur HTTP 400 `INVALID_ARGUMENT`) et aplatissement GD RGBA sur fond blanc pur RGB `(255, 255, 255)` avant conversion WebP/sauvegarde.
 5. **Brique GEO différée (Arbitrage validé)** : priorité à la fiabilité des pipelines Images et Contenu SEO ; Schema.org LocalBusiness et ancrage géographique reportés en backlog produit.
